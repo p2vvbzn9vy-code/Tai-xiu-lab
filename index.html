@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tai Xiu Lab">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>AI Tài Xỉu Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 16px 36px;background:#101827;color:#f8fafc;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:720px;margin:auto}h1{font-size:27px;color:#7daeff;margin:12px 0 5px}.muted{color:#aab7ca;font-size:13px}
+.card{background:#1e293b;border-radius:18px;padding:18px;margin:16px 0}
+button{border:0;border-radius:12px;padding:14px 16px;margin:5px 4px 5px 0;background:#3978ec;color:white;font-weight:700;font-size:15px}
+button.secondary{background:#475569}input,select{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;background:#101827;color:white;font-size:16px;margin:6px 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{background:#263449;border-radius:12px;padding:13px}.metric strong{display:block;font-size:25px;margin-top:5px}
+.dice{font-size:35px;letter-spacing:8px;margin:14px 0}.bar{height:12px;background:#334155;border-radius:20px;overflow:hidden;margin:8px 0 15px}.fill{height:100%;background:#60a5fa;width:0}
+.history{line-height:1.9;overflow-wrap:anywhere}.pill{display:inline-block;border-radius:20px;padding:3px 9px;margin:3px;background:#334155}
+.notice{font-size:13px;line-height:1.5;color:#cbd5e1}.status{min-height:22px;color:#fbbf24;font-size:13px}
+.record{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #334155;padding:8px 0}.record:last-child{border:0}
+footer{color:#94a3b8;font-size:12px;text-align:center;margin-top:22px}
+</style>
+</head>
+<body><main>
+<h1>AI TÀI XỈU LAB</h1>
+<div class="muted">Phòng thí nghiệm xác suất xúc xắc · nhập và lưu lịch sử phiên</div>
+
+<div class="card">
+<h2>Nhập phiên thủ công</h2>
+<label for="sessionId" class="muted">Mã phiên</label>
+<input id="sessionId" value="#448102" maxlength="50" placeholder="Ví dụ: #448102">
+<label for="sessionResult" class="muted">Kết quả</label>
+<select id="sessionResult"><option>Tài</option><option>Xỉu</option></select>
+<button onclick="saveSession()">Lưu phiên</button>
+<button class="secondary" onclick="exportCSV()">Xuất CSV</button>
+<div id="saveStatus" class="status" role="status"></div>
+<p class="notice">Mã phiên được lưu trên thiết bị này. Mỗi mã chỉ được lưu một lần. Dữ liệu nhập thủ công không tự xác minh với máy chủ của trò chơi.</p>
+</div>
+
+<div class="card">
+<h2>Danh sách phiên đã nhập</h2>
+<div class="grid">
+<div class="metric">Tổng phiên<strong id="sessionCount">0</strong></div>
+<div class="metric">Mã trùng bị chặn<strong id="duplicateCount">0</strong></div>
+</div>
+<div id="sessionList" class="history muted">Chưa có phiên nào</div>
+<button class="secondary" onclick="clearSessions()">Xóa lịch sử phiên</button>
+</div>
+
+<div class="card">
+<h2>Mô phỏng xúc xắc</h2>
+<div class="dice" id="dice">⚄ ⚄ ⚄</div>
+<div id="out" class="muted">Chưa có lượt mô phỏng</div>
+<button onclick="roll()">Mô phỏng 1 lượt</button>
+<button onclick="simulate(10000)">Mô phỏng 10.000 lượt</button>
+<button class="secondary" onclick="resetAll()">Đặt lại thống kê</button>
+</div>
+
+<div class="card">
+<h2>Thống kê mô phỏng</h2>
+<div class="grid">
+<div class="metric">Tổng lượt<strong id="total">0</strong></div>
+<div class="metric">Tài<strong id="tai">0</strong></div>
+<div class="metric">Xỉu<strong id="xiu">0</strong></div>
+<div class="metric">Bộ ba<strong id="triple">0</strong></div>
+</div>
+<h3>Tỷ lệ thực nghiệm</h3>
+<div>Tài: <b id="pt">0%</b></div><div class="bar"><div class="fill" id="bt"></div></div>
+<div>Xỉu: <b id="px">0%</b></div><div class="bar"><div class="fill" id="bx"></div></div>
+<div>Bộ ba: <b id="pb">0%</b></div><div class="bar"><div class="fill" id="bb"></div></div>
+</div>
+
+<div class="card">
+<h2>Lịch sử mô phỏng gần nhất</h2><div id="history" class="history muted">Chưa có dữ liệu</div>
+</div>
+<div class="card notice">
+<b>Lưu ý:</b> Đây là ứng dụng mô phỏng xác suất. Kết quả mô phỏng và dữ liệu nhập thủ công không dự đoán được phiên thật trên cổng game online và không phải tín hiệu đặt cược. Dữ liệu phiên được lưu cục bộ trong trình duyệt; xóa dữ liệu trang hoặc đổi thiết bị có thể làm mất dữ liệu.
+</div>
+<footer>Tai Xiu Lab · dữ liệu phiên lưu trên thiết bị</footer>
+</main>
+<script>
+const STORAGE_KEY="tai-xiu-lab-sessions-v1";
+let sessions=loadSessions(), duplicateCount=0;
+let s={total:0,tai:0,xiu:0,triple:0}, history=[];
+function loadSessions(){try{const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(v)?v:[]}catch(e){return []}}
+function persistSessions(){localStorage.setItem(STORAGE_KEY,JSON.stringify(sessions))}
+function saveSession(){
+ const raw=document.getElementById("sessionId").value.trim();
+ const id=raw.replace(/\s+/g,"");
+ const result=document.getElementById("sessionResult").value;
+ const status=document.getElementById("saveStatus");
+ if(!id){status.textContent="Vui lòng nhập mã phiên.";return}
+ if(sessions.some(x=>x.id.toLowerCase()===id.toLowerCase())){
+  duplicateCount++;document.getElementById("duplicateCount").textContent=duplicateCount;
+  status.textContent="Mã phiên đã tồn tại — không lưu trùng.";return
+ }
+ sessions.unshift({id,result,createdAt:new Date().toISOString()});
+ try{persistSessions();status.textContent="Đã lưu phiên "+id+" · "+result;renderSessions()}
+ catch(e){sessions.shift();status.textContent="Không thể lưu. Hãy kiểm tra dung lượng/trình duyệt."}
+}
+function renderSessions(){
+ document.getElementById("sessionCount").textContent=sessions.length;
+ document.getElementById("duplicateCount").textContent=duplicateCount;
+ document.getElementById("sessionList").innerHTML=sessions.length?sessions.map(x=>`<div class="record"><b>${escapeHtml(x.id)}</b><span>${x.result}</span></div>`).join(""):"Chưa có phiên nào";
+}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function clearSessions(){if(!confirm("Xóa toàn bộ lịch sử phiên đã lưu trên thiết bị?"))return;sessions=[];persistSessions();document.getElementById("saveStatus").textContent="Đã xóa lịch sử.";renderSessions()}
+function exportCSV(){
+ const rows=[["session_id","result","created_at"],...sessions.map(x=>[x.id,x.result,x.createdAt])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="tai-xiu-sessions.csv";a.click();URL.revokeObjectURL(url);
+}
+function classify(a,b,c){if(a===b&&b===c)return "Bộ ba";return a+b+c>=11?"Tài":"Xỉu"}
+function add(a,b,c){let type=classify(a,b,c);s.total++;if(type==="Tài")s.tai++;else if(type==="Xỉu")s.xiu++;else s.triple++;
+history.unshift(`${a}-${b}-${c} · ${type}`);history=history.slice(0,30);document.getElementById("dice").textContent=`${a} ⚄ ${b} ⚄ ${c}`;document.getElementById("out").textContent=`Tổng ${a+b+c} · ${type}`;renderStats()}
+function roll(){add(1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6))}
+function simulate(n){for(let i=0;i<n;i++){let a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6),c=1+Math.floor(Math.random()*6),t=classify(a,b,c);s.total++;if(t==="Tài")s.tai++;else if(t==="Xỉu")s.xiu++;else s.triple++;history.unshift(`${a}-${b}-${c} · ${t}`);if(history.length>30)history.pop()}renderStats()}
+function renderStats(){let d=s.total||1;for(let k of ["total","tai","xiu","triple"])document.getElementById(k).textContent=s[k].toLocaleString("vi-VN");for(let [key,id,bar] of [["tai","pt","bt"],["xiu","px","bx"],["triple","pb","bb"]]){let p=s[key]/d*100;document.getElementById(id).textContent=p.toFixed(2)+"%";document.getElementById(bar).style.width=p+"%"}document.getElementById("history").innerHTML=history.map(x=>`<span class="pill">${escapeHtml(x)}</span>`).join("")||"Chưa có dữ liệu"}
+function resetAll(){s={total:0,tai:0,xiu:0,triple:0};history=[];document.getElementById("dice").textContent="⚄ ⚄ ⚄";document.getElementById("out").textContent="Chưa có lượt mô phỏng";renderStats()}
+renderSessions();renderStats();
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+</script>
+</body></html>
