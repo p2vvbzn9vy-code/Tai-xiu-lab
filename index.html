@@ -57,6 +57,13 @@ footer{color:#94a3b8;font-size:12px;text-align:center;margin-top:22px}
 <button onclick="roll()">Mô phỏng 1 lượt</button>
 <button onclick="simulate(10000)">Mô phỏng 10.000 lượt</button>
 <button class="secondary" onclick="resetAll()">Đặt lại thống kê</button>
+<hr style="border:0;border-top:1px solid #334155;margin:18px 0">
+<h3>Mô phỏng tự động</h3>
+<p class="notice">Tự tạo một lượt mô phỏng sau mỗi 60 giây. Đây là xúc xắc ngẫu nhiên độc lập, không lấy dữ liệu từ trò chơi trực tuyến.</p>
+<div class="metric">Thời gian đến lượt tiếp theo<strong id="autoCountdown">60 giây</strong></div>
+<div id="autoStatus" class="status" role="status" aria-live="polite">Đang dừng</div>
+<button id="autoStart" onclick="startAuto()">Bắt đầu tự động · 60 giây</button>
+<button id="autoStop" class="secondary" onclick="stopAuto()" disabled>Dừng</button>
 </div>
 
 <div class="card">
@@ -85,6 +92,7 @@ footer{color:#94a3b8;font-size:12px;text-align:center;margin-top:22px}
 const STORAGE_KEY="tai-xiu-lab-sessions-v1";
 let sessions=loadSessions(), duplicateCount=0;
 let s={total:0,tai:0,xiu:0,triple:0}, history=[];
+let autoTimer=null, countdownTimer=null, secondsLeft=60;
 function loadSessions(){try{const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(v)?v:[]}catch(e){return []}}
 function persistSessions(){localStorage.setItem(STORAGE_KEY,JSON.stringify(sessions))}
 function saveSession(){
@@ -120,7 +128,24 @@ history.unshift(`${a}-${b}-${c} · ${type}`);history=history.slice(0,30);documen
 function roll(){add(1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6))}
 function simulate(n){for(let i=0;i<n;i++){let a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6),c=1+Math.floor(Math.random()*6),t=classify(a,b,c);s.total++;if(t==="Tài")s.tai++;else if(t==="Xỉu")s.xiu++;else s.triple++;history.unshift(`${a}-${b}-${c} · ${t}`);if(history.length>30)history.pop()}renderStats()}
 function renderStats(){let d=s.total||1;for(let k of ["total","tai","xiu","triple"])document.getElementById(k).textContent=s[k].toLocaleString("vi-VN");for(let [key,id,bar] of [["tai","pt","bt"],["xiu","px","bx"],["triple","pb","bb"]]){let p=s[key]/d*100;document.getElementById(id).textContent=p.toFixed(2)+"%";document.getElementById(bar).style.width=p+"%"}document.getElementById("history").innerHTML=history.map(x=>`<span class="pill">${escapeHtml(x)}</span>`).join("")||"Chưa có dữ liệu"}
-function resetAll(){s={total:0,tai:0,xiu:0,triple:0};history=[];document.getElementById("dice").textContent="⚄ ⚄ ⚄";document.getElementById("out").textContent="Chưa có lượt mô phỏng";renderStats()}
+function startAuto(){
+ if(autoTimer)return;
+ secondsLeft=60;
+ document.getElementById("autoStatus").textContent="Đang chạy · mỗi 60 giây tạo 1 lượt mô phỏng";
+ document.getElementById("autoStart").disabled=true;
+ document.getElementById("autoStop").disabled=false;
+ updateCountdown();
+ countdownTimer=setInterval(()=>{secondsLeft--;updateCountdown();if(secondsLeft<=0){roll();secondsLeft=60;document.getElementById("autoStatus").textContent="Đã tạo lượt mô phỏng lúc "+new Date().toLocaleTimeString("vi-VN");}},1000);
+}
+function updateCountdown(){document.getElementById("autoCountdown").textContent=secondsLeft+" giây"}
+function stopAuto(){
+ if(countdownTimer)clearInterval(countdownTimer);
+ countdownTimer=null;autoTimer=null;
+ document.getElementById("autoStatus").textContent="Đã dừng mô phỏng tự động";
+ document.getElementById("autoStart").disabled=false;
+ document.getElementById("autoStop").disabled=true;
+}
+function resetAll(){stopAuto();s={total:0,tai:0,xiu:0,triple:0};history=[];document.getElementById("dice").textContent="⚄ ⚄ ⚄";document.getElementById("out").textContent="Chưa có lượt mô phỏng";renderStats()}
 renderSessions();renderStats();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
 </script>
